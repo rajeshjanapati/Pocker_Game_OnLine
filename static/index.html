@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning Poker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt: #1d4a3b;
+    --felt-deep: #143428;
+    --ivory: #f4eedf;
+    --ink: #1c1a16;
+    --brass: #c8a24a;
+    --brass-dim: #8f7634;
+    --ruby: #a8392b;
+    --muted: #a9c2b6;
+    --serif: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: var(--sans);
+    color: var(--ivory);
+    background:
+      radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--felt-deep) 75%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  /* ---------- Join screen ---------- */
+  .join {
+    min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  }
+  .join-card {
+    width: min(420px, 100%);
+    background: var(--ivory); color: var(--ink);
+    border-radius: 14px; padding: 32px 28px 28px;
+    border: 2px solid var(--brass);
+    box-shadow: 0 0 0 6px var(--felt-deep), 0 24px 50px rgba(0,0,0,.45);
+  }
+  .join-card h1 {
+    font-family: var(--serif); font-weight: 800; font-size: 2.2rem;
+    margin: 0 0 4px; letter-spacing: -.01em;
+  }
+  .join-card p { margin: 0 0 22px; color: #5b564a; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin: 14px 0 6px; }
+  input[type=text] {
+    width: 100%; padding: 11px 12px; font: inherit; color: var(--ink);
+    background: #fff; border: 1.5px solid #cfc7b2; border-radius: 8px;
+  }
+  .join-actions { display: grid; gap: 10px; margin-top: 22px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 12px 16px; font-weight: 600;
+    background: var(--ink); color: var(--ivory);
+  }
+  .btn:hover { background: #000; }
+  .btn.alt { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+  .btn.alt:hover { background: rgba(0,0,0,.06); }
+  .btn.brass { background: var(--brass); color: var(--ink); }
+  .btn.brass:hover { background: #d6b25a; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .error { color: var(--ruby); font-weight: 600; min-height: 1.3em; margin: 14px 0 0; font-size: .92rem; }
+
+  /* ---------- Table ---------- */
+  .app { max-width: 1040px; margin: 0 auto; padding: 18px 20px 40px; display: flex; flex-direction: column; min-height: 100vh; }
+  header.bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 14px; border-bottom: 1px solid rgba(200,162,74,.35);
+  }
+  .brand { font-family: var(--serif); font-weight: 800; font-size: 1.35rem; }
+  .roombox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .code {
+    font-family: var(--serif); font-weight: 800; letter-spacing: .12em; font-size: 1.15rem;
+    padding: 4px 12px; border: 1.5px solid var(--brass); border-radius: 6px; color: var(--brass);
+  }
+  .chip {
+    background: transparent; color: var(--ivory); border: 1px solid rgba(244,238,223,.35);
+    border-radius: 999px; padding: 6px 14px; font-size: .88rem;
+  }
+  .chip:hover { border-color: var(--brass); color: var(--brass); }
+
+  .story { margin: 22px 0 0; }
+  .story label { color: var(--muted); font-weight: 500; margin: 0 0 6px; }
+  .story input {
+    width: 100%; background: rgba(0,0,0,.22); color: var(--ivory);
+    border: 1px solid rgba(244,238,223,.25); padding: 12px 14px; border-radius: 8px;
+    font-family: var(--serif); font-size: 1.25rem; font-weight: 600;
+  }
+  .story input::placeholder { color: rgba(244,238,223,.4); }
+  .story input[readonly] { border-color: transparent; background: transparent; padding-left: 0; }
+
+  .table-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px 0; }
+  .seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 18px; }
+  .seat { width: 92px; text-align: center; }
+  .seat .name {
+    margin-top: 9px; font-size: .9rem; font-weight: 500; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .seat .tag { font-size: .72rem; color: var(--brass); }
+  .seat.me .name { color: var(--brass); font-weight: 600; }
+
+  .card {
+    width: 92px; height: 130px; border-radius: 10px; position: relative;
+    display: grid; place-items: center;
+  }
+  .card.empty { border: 2px dashed rgba(244,238,223,.28); }
+  .card.watch { border: 2px dashed rgba(244,238,223,.15); color: rgba(244,238,223,.4); font-size: .78rem; }
+  .card.down {
+    background:
+      repeating-linear-gradient(45deg, transparent 0 7px, rgba(200,162,74,.35) 7px 8px),
+      repeating-linear-gradient(-45deg, transparent 0 7px, rgba(200,162,74,.35) 7px 8px),
+      #0e2a20;
+    border: 2px solid var(--brass);
+    box-shadow: 0 6px 14px rgba(0,0,0,.35);
+  }
+  .card.up {
+    background: var(--ivory); color: var(--ink);
+    border: 2px solid var(--brass);
+    box-shadow: 0 6px 14px rgba(0,0,0,.35);
+    font-family: var(--serif); font-weight: 800; font-size: 2.6rem;
+  }
+  .card.up::before, .card.up::after {
+    content: attr(data-v); position: absolute; font-size: .95rem; font-weight: 600;
+  }
+  .card.up::before { top: 7px; left: 9px; }
+  .card.up::after { bottom: 7px; right: 9px; transform: rotate(180deg); }
+  .card.flip { animation: flip .5s ease-out both; }
+  @keyframes flip { from { transform: rotateY(90deg) scale(.96); } to { transform: rotateY(0); } }
+
+  .status { text-align: center; color: var(--muted); margin: 26px 0 0; min-height: 1.4em; }
+  .host-actions { display: flex; justify-content: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .host-actions .btn { min-width: 150px; }
+
+  /* ---------- Results ---------- */
+  .results {
+    margin: 22px auto 0; width: min(560px, 100%);
+    background: rgba(0,0,0,.25); border: 1px solid rgba(200,162,74,.4);
+    border-radius: 12px; padding: 18px 22px;
+  }
+  .results h2 { margin: 0 0 12px; font-family: var(--serif); font-size: 1.15rem; }
+  .figures { display: flex; gap: 26px; flex-wrap: wrap; }
+  .fig b { display: block; font-family: var(--serif); font-size: 2.2rem; line-height: 1.1; }
+  .fig span { font-size: .85rem; color: var(--muted); }
+  .dist { margin-top: 16px; display: grid; gap: 6px; }
+  .dist-row { display: grid; grid-template-columns: 34px 1fr 28px; align-items: center; gap: 10px; font-size: .9rem; }
+  .dist-row .bar { height: 10px; background: var(--brass); border-radius: 5px; }
+  .consensus { color: var(--brass); font-weight: 600; margin-bottom: 8px; }
+
+  /* ---------- Hand ---------- */
+  .hand-wrap { position: sticky; bottom: 0; padding: 14px 0 6px;
+    background: linear-gradient(to top, var(--felt-deep) 55%, transparent); }
+  .hand { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .pick {
+    width: 62px; height: 88px; border-radius: 8px; border: 2px solid var(--brass-dim);
+    background: var(--ivory); color: var(--ink);
+    font-family: var(--serif); font-weight: 800; font-size: 1.6rem;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .pick:hover:not(:disabled) { transform: translateY(-6px); }
+  .pick.selected { transform: translateY(-14px); border-color: var(--brass); box-shadow: 0 0 0 3px var(--brass), 0 10px 18px rgba(0,0,0,.4); }
+  .pick:disabled { opacity: .5; cursor: not-allowed; }
+  .hand-foot { display: flex; justify-content: center; margin-top: 12px; }
+  .hand-foot label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-weight: 500; }
+
+  .conn { position: fixed; top: 10px; right: 12px; font-size: .78rem; color: var(--muted); }
+
+  @media (max-width: 520px) {
+    .seat, .card { width: 76px; } .card { height: 108px; }
+    .card.up { font-size: 2.1rem; }
+    .pick { width: 52px; height: 76px; font-size: 1.35rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card.flip { animation: none; } .pick { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Join screen -->
+<main class="join" id="joinView">
+  <div class="join-card">
+    <h1>Planning Poker</h1>
+    <p>Estimate stories together. Votes stay hidden until the host reveals them.</p>
+    <label for="nameInput">Your name</label>
+    <input type="text" id="nameInput" maxlength="24" autocomplete="nickname" placeholder="e.g. Priya">
+    <label for="roomInput">Room code</label>
+    <input type="text" id="roomInput" maxlength="8" autocomplete="off" placeholder="Leave empty to start a new room">
+    <div class="join-actions">
+      <button class="btn" id="joinBtn">Join room</button>
+      <button class="btn alt" id="createBtn">Create new room</button>
+    </div>
+    <p class="error" id="joinError" role="alert"></p>
+  </div>
+</main>
+
+<!-- Table -->
+<div class="app hidden" id="tableView">
+  <header class="bar">
+    <div class="brand">Planning Poker</div>
+    <div class="roombox">
+      <span class="code" id="roomCode"></span>
+      <button class="chip" id="copyLink">Copy invite link</button>
+      <button class="chip" id="leaveBtn">Leave</button>
+    </div>
+  </header>
+
+  <section class="story">
+    <label for="storyInput">What are we estimating?</label>
+    <input type="text" id="storyInput" maxlength="200" placeholder="Story title or ticket ID">
+  </section>
+
+  <section class="table-wrap">
+    <div class="seats" id="seats"></div>
+    <p class="status" id="status"></p>
+    <div class="host-actions" id="hostActions">
+      <button class="btn brass" id="revealBtn">Reveal cards</button>
+      <button class="btn alt" id="resetBtn" style="color:var(--ivory);border-color:var(--ivory)">New round</button>
+    </div>
+    <div class="results hidden" id="results"></div>
+  </section>
+
+  <div class="hand-wrap">
+    <div class="hand" id="hand"></div>
+    <div class="hand-foot">
+      <label><input type="checkbox" id="spectatorBox"> Watch only (don't vote)</label>
+    </div>
+  </div>
+</div>
+<div class="conn hidden" id="conn">Reconnecting…</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+    del: k => { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  let myId = store.get("pp_id");
+  if (!myId) {
+    myId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+    store.set("pp_id", myId);
+  }
+
+  let ws = null, joined = null, state = null, prevRevealed = false, pingTimer = null, retry = null;
+
+  const params = new URLSearchParams(location.search);
+  $("nameInput").value = store.get("pp_name") || "";
+  $("roomInput").value = (params.get("room") || store.get("pp_room") || "").toUpperCase();
+
+  function connect(payload) {
+    clearTimeout(retry);
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws.onopen = () => {
+      $("conn").classList.add("hidden");
+      ws.send(JSON.stringify(payload));
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => ws.readyState === 1 && ws.send('{"type":"ping"}'), 25000);
+    };
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === "error") {
+        joined = null; store.del("pp_room");
+        showJoin(msg.message);
+      } else if (msg.type === "state") {
+        if (!joined) joined = { room: msg.room };
+        store.set("pp_room", msg.room);
+        history.replaceState(null, "", `?room=${msg.room}`);
+        render(msg);
+      }
+    };
+    ws.onclose = () => {
+      clearInterval(pingTimer);
+      if (joined) {
+        $("conn").classList.remove("hidden");
+        retry = setTimeout(() => connect({
+          type: "join", id: myId, name: store.get("pp_name"), room: joined.room
+        }), 1500);
+      }
+    };
+  }
+
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+  function showJoin(err = "") {
+    $("tableView").classList.add("hidden");
+    $("joinView").classList.remove("hidden");
+    $("joinError").textContent = err;
+  }
+
+  function enter(create) {
+    const name = $("nameInput").value.trim();
+    if (!name) { $("joinError").textContent = "Enter your name to join."; $("nameInput").focus(); return; }
+    store.set("pp_name", name);
+    $("joinError").textContent = "";
+    if (ws) { joined = null; ws.close(); }
+    connect({ type: "join", id: myId, name, room: $("roomInput").value, create });
+  }
+
+  $("joinBtn").onclick = () => enter(false);
+  $("createBtn").onclick = () => enter(true);
+  [$("nameInput"), $("roomInput")].forEach(el =>
+    el.addEventListener("keydown", e => { if (e.key === "Enter") enter(false); }));
+
+  $("leaveBtn").onclick = () => {
+    joined = null; store.del("pp_room");
+    if (ws) ws.close();
+    history.replaceState(null, "", location.pathname);
+    $("roomInput").value = "";
+    showJoin();
+  };
+
+  $("copyLink").onclick = async () => {
+    const link = `${location.origin}/?room=${state.room}`;
+    try { await navigator.clipboard.writeText(link); $("copyLink").textContent = "Copied!"; }
+    catch { prompt("Copy this link:", link); }
+    setTimeout(() => $("copyLink").textContent = "Copy invite link", 1600);
+  };
+
+  $("revealBtn").onclick = () => send({ type: "reveal" });
+  $("resetBtn").onclick = () => send({ type: "reset" });
+  $("spectatorBox").onchange = e => send({ type: "spectator", value: e.target.checked });
+
+  let storyTimer;
+  $("storyInput").addEventListener("input", e => {
+    clearTimeout(storyTimer);
+    storyTimer = setTimeout(() => send({ type: "story", value: e.target.value }), 250);
+  });
+
+  function cardFace(p, revealed, flip) {
+    const c = document.createElement("div");
+    if (p.spectator) { c.className = "card watch"; c.textContent = "watching"; }
+    else if (revealed && p.voted) {
+      c.className = "card up" + (flip ? " flip" : "");
+      c.dataset.v = p.vote; c.textContent = p.vote;
+      if (p.vote.length > 2) c.style.fontSize = "1.9rem";
+    }
+    else if (p.voted) c.className = "card down";
+    else c.className = "card empty";
+    return c;
+  }
+
+  function render(s) {
+    state = s;
+    $("joinView").classList.add("hidden");
+    $("tableView").classList.remove("hidden");
+    $("roomCode").textContent = s.room;
+
+    const isHost = s.host_id === s.me;
+    const flip = s.revealed && !prevRevealed;
+    prevRevealed = s.revealed;
+
+    // story
+    const si = $("storyInput");
+    si.readOnly = !isHost;
+    si.placeholder = isHost ? "Story title or ticket ID" : "Waiting for the host to set a story";
+    if (document.activeElement !== si) si.value = s.story;
+
+    // seats
+    const seats = $("seats"); seats.replaceChildren();
+    s.players.forEach(p => {
+      const seat = document.createElement("div");
+      seat.className = "seat" + (p.id === s.me ? " me" : "");
+      seat.appendChild(cardFace(p, s.revealed, flip));
+      const nm = document.createElement("div"); nm.className = "name";
+      nm.textContent = p.name + (p.id === s.me ? " (you)" : "");
+      seat.appendChild(nm);
+      if (p.id === s.host_id) {
+        const t = document.createElement("div"); t.className = "tag"; t.textContent = "host";
+        seat.appendChild(t);
+      } else if (isHost) {
+        const b = document.createElement("button");
+        b.className = "tag"; b.textContent = "make host";
+        b.style.cssText = "background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;";
+        b.onclick = () => send({ type: "host", value: p.id });
+        seat.appendChild(b);
+      }
+      seats.appendChild(seat);
+    });
+
+    // status + host buttons
+    const voters = s.players.filter(p => !p.spectator);
+    const voted = voters.filter(p => p.voted).length;
+    const host = s.players.find(p => p.id === s.host_id);
+    $("status").textContent = s.revealed
+      ? "Cards revealed."
+      : `${voted} of ${voters.length} voted` + (voted === voters.length && voters.length ? " — ready to reveal." : ".");
+    $("hostActions").classList.toggle("hidden", !isHost);
+    $("revealBtn").classList.toggle("hidden", s.revealed);
+    $("revealBtn").disabled = voted === 0;
+    $("resetBtn").classList.toggle("hidden", !s.revealed);
+    if (!isHost && !s.revealed && host) {
+      $("status").textContent += ` ${host.name} will reveal.`;
+    }
+
+    // results
+    const r = $("results");
+    if (s.revealed && s.stats && s.stats.total) {
+      const st = s.stats;
+      r.replaceChildren();
+      const h = document.createElement("h2"); h.textContent = "Results"; r.appendChild(h);
+      if (st.consensus) {
+        const c = document.createElement("div"); c.className = "consensus";
+        c.textContent = "Everyone agrees."; r.appendChild(c);
+      }
+      if (st.median !== undefined) {
+        const f = document.createElement("div"); f.className = "figures";
+        [["Most likely size", st.median], ["Range", st.low === st.high ? st.low : `${st.low} to ${st.high}`]]
+          .forEach(([label, val]) => {
+            const d = document.createElement("div"); d.className = "fig";
+            const b = document.createElement("b"); b.textContent = val;
+            const sp = document.createElement("span"); sp.textContent = label;
+            d.append(b, sp); f.appendChild(d);
+          });
+        r.appendChild(f);
+      }
+      const dist = document.createElement("div"); dist.className = "dist";
+      const max = Math.max(...Object.values(st.counts));
+      Object.entries(st.counts).forEach(([v, n]) => {
+        const row = document.createElement("div"); row.className = "dist-row";
+        const a = document.createElement("span"); a.textContent = v;
+        const barWrap = document.createElement("div");
+        const bar = document.createElement("div"); bar.className = "bar"; bar.style.width = `${(n / max) * 100}%`;
+        barWrap.appendChild(bar);
+        const cnt = document.createElement("span"); cnt.textContent = n;
+        row.append(a, barWrap, cnt); dist.appendChild(row);
+      });
+      r.appendChild(dist);
+      r.classList.remove("hidden");
+    } else r.classList.add("hidden");
+
+    // hand
+    const me = s.players.find(p => p.id === s.me);
+    const spectator = me && me.spectator;
+    $("spectatorBox").checked = !!spectator;
+    const hand = $("hand"); hand.replaceChildren();
+    s.deck.forEach(v => {
+      const b = document.createElement("button");
+      b.className = "pick" + (s.my_vote === v ? " selected" : "");
+      b.textContent = v;
+      if (v.length > 1) b.style.fontSize = "1.15rem";
+      b.setAttribute("aria-label", v === "?" ? "Not sure" : v === "☕" ? "Need a break" : `Vote size ${v}`);
+      b.setAttribute("aria-pressed", s.my_vote === v);
+      b.disabled = s.revealed || spectator;
+      b.onclick = () => send({ type: "vote", value: v });
+      hand.appendChild(b);
+    });
+  }
+
+  // auto-rejoin after a page refresh
+  if (store.get("pp_name") && (params.get("room") || store.get("pp_room"))) {
+    connect({ type: "join", id: myId, name: store.get("pp_name"), room: $("roomInput").value });
+  }
+})();
+</script>
+</body>
+</html>
